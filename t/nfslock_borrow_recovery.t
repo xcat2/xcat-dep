@@ -114,17 +114,22 @@ sub one_shot {
 # result does not depend on how fast the machine is. A child holds its lock until it is killed,
 # so one winner cannot hide another by releasing first. Returns the number that acquired the
 # lock, or undef when a child did not reach the barrier or report in time.
+#
+# The hold reads its own pipe, never the gate. The gate carries one byte per child, and a child
+# that finishes first could read a second gate byte as its hold, which leaves a sibling stopped at
+# the barrier for ever.
 sub contend {
     my ($path, $n, $point) = @_;
     pipe(my $arrive_r, my $arrive_w) or die "pipe: $!";
     pipe(my $gate_r,   my $gate_w)   or die "pipe: $!";
     pipe(my $result_r, my $result_w) or die "pipe: $!";
+    pipe(my $hold_r,   my $hold_w)   or die "pipe: $!";
     my @child;
     for my $i (1 .. $n) {
         my $pid = fork();
         die "fork: $!" unless defined $pid;
         if ($pid) { push @child, $pid; next }
-        close($arrive_r); close($gate_w); close($result_r);
+        close($arrive_r); close($gate_w); close($result_r); close($hold_w);
         # Detached, so a child writes no TAP and flushes none of this process's buffers.
         open(STDOUT, '>', '/dev/null');
         open(STDERR, '>', '/dev/null');
@@ -133,12 +138,13 @@ sub contend {
         my $lock = eval { XCAT::NFSLock->acquire($path, retries => 3, label => 'race', quiet => 1) };
         syswrite($result_w, $lock ? '1' : '0');
         # Block until killed, holding whatever was acquired. _exit runs no END block.
-        sysread($gate_r, my $hold, 1);
+        sysread($hold_r, my $hold, 1);
         POSIX::_exit(0);
     }
     close($arrive_w);
     close($gate_r);
     close($result_w);
+    close($hold_r);
     my $arrived = read_bounded($arrive_r, $n, 20);
     my $results;
     if (defined($arrived)) {
@@ -147,7 +153,7 @@ sub contend {
     }
     kill('KILL', $_) for @child;
     waitpid($_, 0) for @child;
-    close($_) for ($arrive_r, $gate_w, $result_r);
+    close($_) for ($arrive_r, $gate_w, $result_r, $hold_w);
     return undef unless defined($arrived) && defined($results);
     return scalar(() = $results =~ /1/g);
 }
