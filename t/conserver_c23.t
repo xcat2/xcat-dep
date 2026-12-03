@@ -10,12 +10,11 @@ use strict;
 use warnings;
 
 use FindBin qw($RealBin);
+use File::Slurper qw(read_text);
 use Test::More;
 
 my $path = "$RealBin/../conserver/conserver.spec";
-open my $fh, '<', $path or die "cannot read $path: $!\n";
-my $spec = do { local $/; <$fh> };
-close $fh;
+my $spec = read_text($path);
 
 my ($build) = $spec =~ /^%build\n(.*?)^%install/ms;
 ok(defined $build, 'conserver.spec has a %build section') or done_testing(), exit;

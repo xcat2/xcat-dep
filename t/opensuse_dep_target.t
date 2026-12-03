@@ -13,6 +13,7 @@ use strict;
 use warnings;
 
 use FindBin qw($RealBin);
+use File::Slurper qw(read_text);
 use Test::More;
 
 use lib $RealBin, "$RealBin/..", "$RealBin/../lib";
@@ -139,9 +140,7 @@ subtest 'a Leap release the stock mock configuration cannot build uses the xCAT 
     is($p16->{noarch_cfg}, $p16->{mock_cfg}, '... for its noarch packages too');
     my $overlay = "$RealBin/../mock-configs/$p16->{mock_cfg}.cfg";
     ok(-f $overlay, "mock-configs/ ships $p16->{mock_cfg}.cfg") or return;
-    open my $fh, '<', $overlay or die "cannot read $overlay: $!\n";
-    my $text = do { local $/; <$fh> };
-    close $fh;
+    my $text = read_text($overlay);
     like($text, qr{^include\('/etc/mock/opensuse-leap-16\.0-x86_64\.cfg'\)$}m,
         '... which starts from the stock configuration');
     like($text, qr{\Qreplace('file:///usr/share/distribution-gpg-keys/suse/RPM-GPG-KEY-SuSE-ALP-Main', 'https://download.opensuse.org/distribution/leap/16.0/repo/oss/gpg-pubkey-09d9ea69-68595a8c.asc')\E},
