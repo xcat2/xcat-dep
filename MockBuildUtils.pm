@@ -1201,9 +1201,10 @@ sub target_profile {
     Descriptions: Where a published dep cell says it came from, and what it calls
                   itself.
 
-                  xcat.org serves Leap from the sles channel and everything else
-                  from the yum channel. A cell that names the wrong channel points
-                  every client at a tree that does not hold it.
+                  xcat.org serves Leap from the sles channel, openEuler from the
+                  openeuler channel and everything else from the yum channel. A
+                  cell that names the wrong channel points every client at a tree
+                  that does not hold it.
 
     Arguments:
         $cell - the repository cell, e.g. rh10/x86_64, sles15/x86_64
@@ -1215,7 +1216,9 @@ sub target_profile {
 #-------------------------------------------------------------------------------
 sub dep_repo_baseurl {
     my ($cell) = @_;
-    my $channel = $cell =~ m{^sles\d} ? 'sles' : 'yum';
+    my $channel = $cell =~ m{^sles\d}      ? 'sles'
+                : $cell =~ m{^openeuler\d} ? 'openeuler'
+                :                            'yum';
     return "https://xcat.org/files/xcat/repos/$channel/devel/xcat-dep/$cell";
 }
 
