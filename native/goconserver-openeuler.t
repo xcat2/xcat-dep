@@ -242,9 +242,9 @@ for my $cell (@cells) {
     is(scalar @{calls($case, 'mock', '--buildsrpm')}, 1, "$config reaches SRPM construction after verification");
     is(scalar @{calls($case, 'mock', '--rebuild')}, 1, "$config reaches native RPM reconstruction");
     is(read_text("$case->{directory}/results/goconserver-0.3.3-4.$arch.rpm"), "fixture binary RPM\n", "$config collects the build output");
-    ok(!-d "$case->{directory}/work/goconserver-src/.git", "$config removes fetched Git metadata from the sources");
     is_deeply([map { (split m{/}, $_->{args}[3])[-1] } @{calls($case, 'git', 'apply')}], [@patch_names],
         "$config applies every goconserver patch, in name order");
+    ok(!-d "$case->{directory}/work/goconserver-src/.git", "$config removes fetched Git metadata from the sources");
     # mock --scrub=bootstrap takes the shared cache with it and does not put it back, and the
     # next package in the run binds these three into its own bootstrap.
     my @restored = grep { -d } MockBuildUtils::mock_bootstrap_cache_dirs($config, $case->{cache});
