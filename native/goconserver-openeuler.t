@@ -84,6 +84,10 @@ if ($command eq 'uname') {
         print "1600000000\n";
     } elsif ($ARGV[0] eq '-C' && $ARGV[2] =~ /\A(?:remote|fetch|checkout)\z/) {
         exit 0;
+    } elsif ($ARGV[0] eq '-C' && $ARGV[2] eq 'apply') {
+        die 'Patch applied after .git removal' unless -d "$ARGV[1]/.git";
+        die "Unreadable patch $ARGV[3]" unless @ARGV == 4 && -r $ARGV[3];
+        exit($ENV{FIXTURE_APPLY_RC} || 0);
     } else { die "Unexpected git arguments: @ARGV"; }
 } elsif ($command eq 'wget') {
     put(option('-O'), $ENV{FIXTURE_DOWNLOAD});
@@ -137,6 +141,10 @@ sub run_case {
         copy("$root/$relative", "$checkout/$relative") or die $!;
     }
     copy($builder, "$checkout/goconserver/mockbuild.pl") or die $!;
+    make_path("$checkout/goconserver/patches");
+    unless ($options{omit_patches}) {
+        copy($_, "$checkout/goconserver/patches/") or die $! for glob("$root/goconserver/patches/*.patch");
+    }
     make_path("$checkout/goconserver/toolchains");
     write_text("$checkout/goconserver/toolchains/go1.25.12.sha256",
         join('', map { "$hash  go1.25.12.linux-$_.tar.gz\n" } qw(amd64 ppc64le)));
@@ -166,6 +174,7 @@ sub run_case {
     local $ENV{FIXTURE_COMMIT} = exists($options{commit}) ? $options{commit} : $commit;
     local $ENV{FIXTURE_COMMIT_RC} = $options{commit_rc} || 0;
     local $ENV{FIXTURE_GOAMD64} = $options{goamd64} || '';
+    local $ENV{FIXTURE_APPLY_RC} = $options{apply_rc} || 0;
     my $pid = fork();
     die $! unless defined $pid;
     if (!$pid) {
@@ -202,6 +211,9 @@ sub build_metadata {
     }
 }
 
+my @patch_names = map { (split m{/})[-1] } sort glob("$root/goconserver/patches/*.patch");
+ok(scalar @patch_names, 'goconserver carries at least one patch');
+
 my @cells = (
     ['20.03sp4', '20.03 (LTS-SP4)', 'x86_64', 'amd64'],
     ['22.03sp4', '22.03 (LTS-SP4)', 'x86_64', 'amd64'],
@@ -230,6 +242,8 @@ for my $cell (@cells) {
     is(scalar @{calls($case, 'mock', '--buildsrpm')}, 1, "$config reaches SRPM construction after verification");
     is(scalar @{calls($case, 'mock', '--rebuild')}, 1, "$config reaches native RPM reconstruction");
     is(read_text("$case->{directory}/results/goconserver-0.3.3-4.$arch.rpm"), "fixture binary RPM\n", "$config collects the build output");
+    is_deeply([map { (split m{/}, $_->{args}[3])[-1] } @{calls($case, 'git', 'apply')}], [@patch_names],
+        "$config applies every goconserver patch, in name order");
     ok(!-d "$case->{directory}/work/goconserver-src/.git", "$config removes fetched Git metadata from the sources");
     # mock --scrub=bootstrap takes the shared cache with it and does not put it back, and the
     # next package in the run binds these three into its own bootstrap.
@@ -341,6 +355,19 @@ for my $row (
         'the diagnostic names the setting the binary carries');
     ok(!-f "$bad->{directory}/results/goconserver-0.3.3-4.x86_64.rpm",
         'a v3 amd64 binary is never packaged');
+}
+
+{
+    my $case = run_case(config => 'openeuler-24.03sp3-x86_64', omit_patches => 1);
+    isnt($case->{status}, 0, 'a missing patch set stops the build');
+    like($case->{output}, qr/no patches under /, 'a missing patch set names the directory');
+    is(scalar @{calls($case, 'mock')}, 0, 'a missing patch set builds no package');
+}
+
+{
+    my $case = run_case(config => 'openeuler-24.03sp3-x86_64', apply_rc => 1);
+    isnt($case->{status}, 0, 'a patch that does not apply stops the build');
+    is(scalar @{calls($case, 'mock')}, 0, 'a patch that does not apply builds no package');
 }
 
 done_testing();
