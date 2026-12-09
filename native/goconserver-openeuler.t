@@ -136,7 +136,8 @@ sub run_case {
     my $checkout = "$directory/source";
     my $bin = "$directory/bin";
     make_path($checkout, $bin);
-    for my $relative ('MockBuildUtils.pm', 'lib/XCAT/BuildUtils.pm', 'lib/XCAT/NFSLock.pm', 'goconserver/gomod/go.mod', 'goconserver/gomod/go.sum') {
+    for my $relative ('MockBuildUtils.pm', 'lib/XCAT/BuildUtils.pm', 'lib/XCAT/NFSLock.pm', 'goconserver/gomod/go.mod', 'goconserver/gomod/go.sum',
+        'goconserver/goconserver.service') {
         make_path(dirname("$checkout/$relative"));
         copy("$root/$relative", "$checkout/$relative") or die $!;
     }
@@ -244,6 +245,8 @@ for my $cell (@cells) {
     is(read_text("$case->{directory}/results/goconserver-0.3.3-4.$arch.rpm"), "fixture binary RPM\n", "$config collects the build output");
     is_deeply([map { (split m{/}, $_->{args}[3])[-1] } @{calls($case, 'git', 'apply')}], [@patch_names],
         "$config applies every goconserver patch, in name order");
+    is(read_text("$case->{directory}/work/sources/goconserver.service"), read_text("$root/goconserver/goconserver.service"),
+        "$config ships goconserver/goconserver.service as the unit");
     ok(!-d "$case->{directory}/work/goconserver-src/.git", "$config removes fetched Git metadata from the sources");
     # mock --scrub=bootstrap takes the shared cache with it and does not put it back, and the
     # next package in the run binds these three into its own bootstrap.
