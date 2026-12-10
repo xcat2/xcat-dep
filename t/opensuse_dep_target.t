@@ -89,8 +89,11 @@ subtest 'a cell advertises its own channel' => sub {
        'https://xcat.org/files/xcat/repos/yum/devel/xcat-dep/rh10/x86_64',
        'an EL cell advertises the yum channel');
     is($baseurl->('openeuler24.03sp4/x86_64'),
-       'https://xcat.org/files/xcat/repos/yum/devel/xcat-dep/openeuler24.03sp4/x86_64',
-       'an openEuler cell advertises the yum channel');
+       'https://xcat.org/files/xcat/repos/openeuler/devel/xcat-dep/openeuler24.03sp4/x86_64',
+       'an openEuler cell advertises the openeuler channel');
+    is($baseurl->('openeuler22.03sp4/ppc64le'),
+       'https://xcat.org/files/xcat/repos/openeuler/devel/xcat-dep/openeuler22.03sp4/ppc64le',
+       'an openEuler ppc64le cell advertises the openeuler channel');
     is($label->('sles15/x86_64'), 'sles15 x86_64', 'a Leap cell names itself sles15, not rh15');
     is($label->('rh10/x86_64'), 'rh10 x86_64', 'an EL cell is unchanged');
 };
